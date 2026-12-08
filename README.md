@@ -4,7 +4,7 @@
 **Hackathon:** Hack2skill (H2S) – Build Smarter Ecosystems  
 **Chosen Vertical:** INDUSTRIES (Industrial / Business Environment)  
 **Tagline:** Track Invoices. Predict Payments. Protect Cash Flow.  
-**Live Public Application URL:** https://ais-pre-oeww22gerhhzyybti3tkdp-915691124777.asia-northeast1.run.app
+**Live Public Application URL:** https://credflow-fintech.vercel.app/
 
 CredFlow helps Indian MSMEs know who owes them money, which payments are at risk, what action to take today, and how to protect their working capital. It runs a complete end-to-end financial operations pipeline — **Business Data → Validated Financial Engine → Explainable 5-Factor Risk Analysis → 90-Day Cash-Flow Forecast → Prioritized Action Queue → Human-Approved Collection → Recorded Outcome → Walk-Forward Evaluation** — with verified Google sign-in, strictly isolated per-user Firestore workspaces, an isolated fictional Demo Mode sandbox, and server-side Gemini AI drafting/explanations that gracefully fall back to deterministic templates when no API key is configured.
 
