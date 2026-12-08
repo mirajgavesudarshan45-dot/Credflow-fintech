@@ -1,0 +1,607 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // GLOBAL SAFETY NET: Default deny-all for any unmatched path
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // PRIMITIVE HELPERS (Evaluation order: Auth -> Static Validation -> Owner)
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidLanguage(val) {
+      return val is string && val in ['en', 'hi', 'mr'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION HELPERS
+    // =========================================================================
+    function isValidBusinessSettings(s) {
+      return s is map
+        && s.keys().hasAll([
+          'businessName',
+          'udyamRegistered',
+          'enterpriseType',
+          'businessActivity',
+          'bankRate',
+          'buyerTaxRate',
+          'openingCash',
+          'fixedPayments'
+        ])
+        && s.keys().hasOnly([
+          'businessName',
+          'udyamRegistered',
+          'enterpriseType',
+          'businessActivity',
+          'bankRate',
+          'buyerTaxRate',
+          'openingCash',
+          'fixedPayments'
+        ])
+        && s.businessName is string && s.businessName.size() <= 100
+        && s.udyamRegistered is bool
+        && s.enterpriseType is string && s.enterpriseType in ['micro', 'small', 'medium']
+        && s.businessActivity is string && s.businessActivity in ['manufacturing', 'services', 'trading']
+        && s.bankRate is number && s.bankRate >= 0.1 && s.bankRate <= 30
+        && s.buyerTaxRate is number && s.buyerTaxRate >= 0 && s.buyerTaxRate <= 60
+        && s.openingCash is number && s.openingCash >= -1000000000000 && s.openingCash <= 1000000000000
+        && s.fixedPayments is list && s.fixedPayments.size() <= 50;
+    }
+
+    function isValidPreferences(p) {
+      return p is map
+        && p.keys().hasAll(['language', 'density', 'localOnlyMode'])
+        && p.keys().hasOnly(['language', 'density', 'localOnlyMode'])
+        && isValidLanguage(p.language)
+        && p.density is string && p.density in ['comfortable', 'compact']
+        && p.localOnlyMode is bool;
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'onboarded',
+          'businessSettings',
+          'preferences',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'onboarded',
+          'businessSettings',
+          'preferences',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.onboarded is bool
+        && isValidBusinessSettings(data.businessSettings)
+        && isValidPreferences(data.preferences)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'invoiceNo',
+          'buyerName',
+          'invoiceDate',
+          'acceptanceDate',
+          'amount',
+          'amountPaid',
+          'agreedCreditDays',
+          'hasWrittenAgreement',
+          'disputed',
+          'paidDate',
+          'paymentHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'invoiceNo',
+          'buyerName',
+          'invoiceDate',
+          'acceptanceDate',
+          'amount',
+          'amountPaid',
+          'agreedCreditDays',
+          'hasWrittenAgreement',
+          'disputed',
+          'paidDate',
+          'paymentHistory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.invoiceNo is string && data.invoiceNo.size() >= 1 && data.invoiceNo.size() <= 60
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 100
+        && isValidIsoDate(data.invoiceDate)
+        && (data.acceptanceDate == null || isValidIsoDate(data.acceptanceDate))
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000000
+        && data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= data.amount
+        && (data.agreedCreditDays == null || (data.agreedCreditDays is int && data.agreedCreditDays >= 0 && data.agreedCreditDays <= 365))
+        && data.hasWrittenAgreement is bool
+        && data.disputed is bool
+        && (data.paidDate == null || isValidIsoDate(data.paidDate))
+        && data.paymentHistory is list && data.paymentHistory.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'id',
+          'buyerName',
+          'invoiceNos',
+          'stage',
+          'language',
+          'channel',
+          'source',
+          'action',
+          'createdAt',
+          'preview',
+          'serverCreatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'buyerName',
+          'invoiceNos',
+          'stage',
+          'language',
+          'channel',
+          'source',
+          'action',
+          'createdAt',
+          'preview',
+          'serverCreatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80
+        && data.invoiceNos is list && data.invoiceNos.size() <= 20
+        && data.stage is int && data.stage >= 0 && data.stage <= 4
+        && isValidLanguage(data.language)
+        && data.channel is string && data.channel in ['email', 'whatsapp']
+        && data.source is string && data.source in ['ai', 'template']
+        && data.action is string && data.action in ['copied', 'opened_whatsapp', 'opened_email']
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40
+        && data.preview is string && data.preview.size() <= 240
+        && data.serverCreatedAt is timestamp;
+    }
+
+    function isValidLegalNotice(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'id',
+          'noticeRef',
+          'buyerName',
+          'invoiceNos',
+          'principal',
+          'interest',
+          'daysLate',
+          'cureDays',
+          'language',
+          'deliveryChannel',
+          'recipientContact',
+          'status',
+          'createdAt',
+          'responseDeadlineDate',
+          'serverCreatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'noticeRef',
+          'buyerName',
+          'invoiceNos',
+          'principal',
+          'interest',
+          'daysLate',
+          'cureDays',
+          'language',
+          'deliveryChannel',
+          'recipientContact',
+          'status',
+          'createdAt',
+          'responseDeadlineDate',
+          'serverCreatedAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.noticeRef is string && data.noticeRef.size() >= 1 && data.noticeRef.size() <= 60
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80
+        && data.invoiceNos is list && data.invoiceNos.size() <= 30
+        && data.principal is number && data.principal >= 0 && data.principal <= 1000000000000
+        && data.interest is number && data.interest >= 0 && data.interest <= 1000000000000
+        && data.daysLate is int && data.daysLate >= 0 && data.daysLate <= 36500
+        && data.cureDays is int && data.cureDays in [7, 15, 30]
+        && isValidLanguage(data.language)
+        && data.deliveryChannel is string && data.deliveryChannel in ['email', 'whatsapp', 'printed', 'downloaded', 'copied']
+        && data.recipientContact is string && data.recipientContact.size() <= 120
+        && data.status is string && data.status in ['drafted', 'sent_awaiting_response', 'buyer_responded', 'escalated']
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40
+        && data.responseDeadlineDate is string && data.responseDeadlineDate.size() >= 8 && data.responseDeadlineDate.size() <= 20
+        && data.serverCreatedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFollowUp(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'id',
+          'buyerName',
+          'invoiceNos',
+          'recommendedAction',
+          'actionTaken',
+          'status',
+          'nextFollowUpDate',
+          'buyerResponded',
+          'paymentReceived',
+          'promisedDate',
+          'notes',
+          'createdAt',
+          'completedAt',
+          'serverCreatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'buyerName',
+          'invoiceNos',
+          'recommendedAction',
+          'actionTaken',
+          'status',
+          'nextFollowUpDate',
+          'buyerResponded',
+          'paymentReceived',
+          'promisedDate',
+          'notes',
+          'createdAt',
+          'completedAt',
+          'serverCreatedAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 100
+        && data.invoiceNos is list && data.invoiceNos.size() <= 30
+        && data.recommendedAction is string && data.recommendedAction.size() <= 200
+        && data.actionTaken is string && data.actionTaken.size() >= 1 && data.actionTaken.size() <= 200
+        && data.status is string && data.status in ['scheduled', 'completed']
+        && (data.nextFollowUpDate == null || isValidIsoDate(data.nextFollowUpDate))
+        && data.buyerResponded is string && data.buyerResponded in ['pending', 'yes', 'no']
+        && data.paymentReceived is bool
+        && (data.promisedDate == null || isValidIsoDate(data.promisedDate))
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40
+        && (data.completedAt == null || (data.completedAt is string && data.completedAt.size() <= 40))
+        && data.serverCreatedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvidence(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'id',
+          'buyerName',
+          'invoiceNo',
+          'category',
+          'title',
+          'referenceNo',
+          'documentDate',
+          'notes',
+          'createdAt',
+          'serverCreatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'buyerName',
+          'invoiceNo',
+          'category',
+          'title',
+          'referenceNo',
+          'documentDate',
+          'notes',
+          'createdAt',
+          'serverCreatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 100
+        && data.invoiceNo is string && data.invoiceNo.size() <= 60
+        && data.category is string && data.category in [
+          'invoice',
+          'purchase_order',
+          'delivery_challan',
+          'acceptance_record',
+          'payment_proof',
+          'communication',
+          'dispute_note',
+          'other'
+        ]
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.referenceNo is string && data.referenceNo.size() <= 80
+        && isValidIsoDate(data.documentDate)
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40
+        && data.serverCreatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // USER WORKSPACE & PRIVATE SUBCOLLECTIONS
+    // Strictly isolated per authenticated user — zero cross-user access.
+    // =========================================================================
+    match /users/{userId} {
+      // Never allow listing other users (blocks user enumeration / PII scraping)
+      allow list: if false;
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile metadata on sign-in
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']) ||
+          // Action: Save business settings
+          incoming().diff(existing()).affectedKeys().hasOnly(['businessSettings', 'updatedAt']) ||
+          // Action: Save business settings + onboarded state
+          incoming().diff(existing()).affectedKeys().hasOnly(['businessSettings', 'onboarded', 'updatedAt']) ||
+          // Action: Save UI preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['preferences', 'updatedAt']) ||
+          // Action: Mark onboarded
+          incoming().diff(existing()).affectedKeys().hasOnly(['onboarded', 'updatedAt']) ||
+          // Action: Full workspace reset (clear all data)
+          incoming().diff(existing()).affectedKeys().hasOnly(['businessSettings', 'preferences', 'onboarded', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Invoices subcollection
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(userId) && isValidId(invoiceId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit invoice details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'invoiceNo',
+              'buyerName',
+              'invoiceDate',
+              'acceptanceDate',
+              'amount',
+              'amountPaid',
+              'agreedCreditDays',
+              'hasWrittenAgreement',
+              'disputed',
+              'paidDate',
+              'paymentHistory',
+              'updatedAt'
+            ]) ||
+            // Action: Record payment
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'amountPaid',
+              'paidDate',
+              'paymentHistory',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(invoiceId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Reminder audit logs subcollection (append-only, deletable on clear)
+      match /reminders/{reminderId} {
+        allow get: if isValidId(userId) && isValidId(reminderId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reminderId)
+          && isValidReminder(incoming(), userId)
+          && incoming().serverCreatedAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reminderId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Legal notice tracking logs subcollection
+      match /legalNotices/{noticeId} {
+        allow get: if isValidId(userId) && isValidId(noticeId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noticeId)
+          && isValidLegalNotice(incoming(), userId)
+          && incoming().serverCreatedAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noticeId)
+          && isValidLegalNotice(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update tracking status
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noticeId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Collection follow-up schedule & outcome feedback subcollection
+      match /followUps/{followUpId} {
+        allow get: if isValidId(userId) && isValidId(followUpId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(followUpId)
+          && isValidFollowUp(incoming(), userId)
+          && incoming().serverCreatedAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(followUpId)
+          && isValidFollowUp(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update follow-up outcome / completion / reschedule
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'buyerResponded',
+              'paymentReceived',
+              'nextFollowUpDate',
+              'promisedDate',
+              'notes',
+              'completedAt',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(followUpId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Supporting evidence document index subcollection (immutable metadata entries)
+      match /evidence/{evidenceId} {
+        allow get: if isValidId(userId) && isValidId(evidenceId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(evidenceId)
+          && isValidEvidence(incoming(), userId)
+          && incoming().serverCreatedAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(evidenceId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Public Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Exact CredFlow Fintech SaaS Light Theme Tokens */
+  --color-navy: #142B52;
+  --color-navy-hover: #1C3A6D;
+  --color-electric: #2563EB;
+  --color-electric-hover: #1D4ED8;
+  --color-light-blue: #EFF6FF;
+  --color-canvas: #F7F9FC;
+  --color-surface: #FFFFFF;
+  --color-ink: #172033;
+  --color-ink-secondary: #667085;
+  --color-border: #E5EAF2;
+
+  /* Status tokens */
+  --color-positive: #16A36A;
+  --color-positive-soft: #ECFDF5;
+  --color-warning: #F59E0B;
+  --color-warning-ink: #92400E;
+  --color-warning-soft: #FFFBEB;
+  --color-danger: #DC4444;
+  --color-danger-soft: #FEF2F2;
+  --color-neutral: #667085;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body, html {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt !important;
+  }
+  article {
+    border: none !important;
+    padding: 0 !important;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  section {
+    break-inside: avoid;
+  }
+}

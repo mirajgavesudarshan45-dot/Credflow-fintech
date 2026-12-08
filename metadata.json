@@ -1,0 +1,6 @@
+{
+  "name": "CredFlow – Get Paid On Time",
+  "description": "AI-Powered MSME Financial Assistant. Track invoices, calculate MSMED statutory deadlines and interest, predict buyer payments, and protect cash flow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

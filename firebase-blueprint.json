@@ -1,0 +1,372 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private per-user profile, business settings, and UI preferences for CredFlow.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner (matches document ID)."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the sidebar and account panel."
+        },
+        "onboarded": {
+          "type": "boolean",
+          "description": "Whether the user has completed initial data setup."
+        },
+        "businessSettings": {
+          "type": "object",
+          "description": "MSME profile, Udyam eligibility, RBI bank rate, corporate tax rate, opening cash, and recurring fixed payments."
+        },
+        "preferences": {
+          "type": "object",
+          "description": "UI language (en/hi/mr), layout density (comfortable/compact), and strict local-only AI privacy mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last workspace update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "onboarded",
+        "businessSettings",
+        "preferences",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvoiceRecord": {
+      "title": "InvoiceRecord",
+      "description": "Single receivable invoice belonging strictly to one user workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "invoiceNo": {
+          "type": "string",
+          "description": "Human-readable invoice number (unique within user workspace)."
+        },
+        "buyerName": {
+          "type": "string",
+          "description": "Customer / buyer business name."
+        },
+        "invoiceDate": {
+          "type": "string",
+          "description": "Invoice issue date (YYYY-MM-DD)."
+        },
+        "acceptanceDate": {
+          "type": ["string", "null"],
+          "description": "Goods/services acceptance date (YYYY-MM-DD) or null."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total invoice principal amount in INR."
+        },
+        "amountPaid": {
+          "type": "number",
+          "description": "Amount paid so far in INR."
+        },
+        "agreedCreditDays": {
+          "type": ["integer", "null"],
+          "description": "Contractual credit days (0-365) or null."
+        },
+        "hasWrittenAgreement": {
+          "type": "boolean",
+          "description": "Whether a written credit-period agreement exists."
+        },
+        "disputed": {
+          "type": "boolean",
+          "description": "Whether a formal dispute is recorded."
+        },
+        "paidDate": {
+          "type": ["string", "null"],
+          "description": "Full payment settlement date (YYYY-MM-DD) or null."
+        },
+        "paymentHistory": {
+          "type": "array",
+          "description": "List of recorded partial or full payment transactions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "invoiceNo",
+        "buyerName",
+        "invoiceDate",
+        "acceptanceDate",
+        "amount",
+        "amountPaid",
+        "agreedCreditDays",
+        "hasWrittenAgreement",
+        "disputed",
+        "paidDate",
+        "paymentHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Immutable log entry for a copied or opened payment reminder draft.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "buyerName": {
+          "type": "string"
+        },
+        "invoiceNos": {
+          "type": "array"
+        },
+        "stage": {
+          "type": "integer"
+        },
+        "language": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "preview": {
+          "type": "string"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "buyerName",
+        "invoiceNos",
+        "stage",
+        "language",
+        "channel",
+        "source",
+        "action",
+        "createdAt",
+        "preview",
+        "serverCreatedAt"
+      ]
+    },
+    "LegalNoticeLog": {
+      "title": "LegalNoticeLog",
+      "description": "Tracked demand / legal notice log entry for overdue receivables.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "noticeRef": {
+          "type": "string"
+        },
+        "buyerName": {
+          "type": "string"
+        },
+        "invoiceNos": {
+          "type": "array"
+        },
+        "principal": {
+          "type": "number"
+        },
+        "interest": {
+          "type": "number"
+        },
+        "daysLate": {
+          "type": "integer"
+        },
+        "cureDays": {
+          "type": "integer"
+        },
+        "language": {
+          "type": "string"
+        },
+        "deliveryChannel": {
+          "type": "string"
+        },
+        "recipientContact": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "responseDeadlineDate": {
+          "type": "string"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "noticeRef",
+        "buyerName",
+        "invoiceNos",
+        "principal",
+        "interest",
+        "daysLate",
+        "cureDays",
+        "language",
+        "deliveryChannel",
+        "recipientContact",
+        "status",
+        "createdAt",
+        "responseDeadlineDate",
+        "serverCreatedAt",
+        "updatedAt"
+      ]
+    },
+    "FollowUpRecord": {
+      "title": "FollowUpRecord",
+      "description": "Tracked collection follow-up task and outcome feedback entry per buyer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "id": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "invoiceNos": { "type": "array" },
+        "recommendedAction": { "type": "string" },
+        "actionTaken": { "type": "string" },
+        "status": { "type": "string" },
+        "nextFollowUpDate": { "type": ["string", "null"] },
+        "buyerResponded": { "type": "string" },
+        "paymentReceived": { "type": "boolean" },
+        "promisedDate": { "type": ["string", "null"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "completedAt": { "type": ["string", "null"] },
+        "serverCreatedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "buyerName",
+        "invoiceNos",
+        "recommendedAction",
+        "actionTaken",
+        "status",
+        "nextFollowUpDate",
+        "buyerResponded",
+        "paymentReceived",
+        "promisedDate",
+        "notes",
+        "createdAt",
+        "completedAt",
+        "serverCreatedAt",
+        "updatedAt"
+      ]
+    },
+    "EvidenceRecord": {
+      "title": "EvidenceRecord",
+      "description": "Indexed supporting document metadata for MSME evidence & resolution packs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "id": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "invoiceNo": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "documentDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "serverCreatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "buyerName",
+        "invoiceNo",
+        "category",
+        "title",
+        "referenceNo",
+        "documentDate",
+        "notes",
+        "createdAt",
+        "serverCreatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserWorkspace",
+      "description": "Private owner-only workspace document storing profile, MSME settings, and UI preferences."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": "InvoiceRecord",
+      "description": "Private owner-only subcollection of receivable invoices."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": "ReminderLog",
+      "description": "Private owner-only immutable log of payment reminder actions."
+    },
+    "/users/{userId}/legalNotices/{noticeId}": {
+      "schema": "LegalNoticeLog",
+      "description": "Private owner-only log of drafted/sent legal demand notices."
+    },
+    "/users/{userId}/followUps/{followUpId}": {
+      "schema": "FollowUpRecord",
+      "description": "Private owner-only collection follow-up schedule and outcome feedback log."
+    },
+    "/users/{userId}/evidence/{evidenceId}": {
+      "schema": "EvidenceRecord",
+      "description": "Private owner-only supporting document index for MSME evidence packs."
+    }
+  }
+}

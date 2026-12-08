@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+coverage
+test-results
+playwright-report
+.env
+.env.local
+.env.*.local
+.vercel
+.aistudio
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
